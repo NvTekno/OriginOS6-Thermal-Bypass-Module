@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>温控压制 · Liberty</title>
+<style>
+:root{
+  --bg:#0a0610;--fg:#fff5f8;--muted:#b090a0;
+  --line:rgba(255,80,120,.14);--ok:#ff6b9d;--warn:#ffc56e;--bad:#ff5577;
+  --a1:#ff2d6a;--a2:#ff8f5c;--card:rgba(24,12,20,.62);--radius:16px;
+  --nav-h:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  min-height:100%;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,"PingFang SC",system-ui,sans-serif;
+  font-size:14px;line-height:1.4;
+  padding:0 0 calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));
+  overflow-x:hidden;
+}
+.bgfx{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(ellipse 60% 50% at 0% 0%,rgba(255,45,106,.25),transparent 50%),
+    radial-gradient(ellipse 50% 40% at 100% 30%,rgba(255,143,92,.14),transparent 50%),
+    radial-gradient(ellipse 40% 30% at 50% 100%,rgba(255,45,106,.1),transparent 50%);
+}
+.bgfx::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(-12deg,transparent,transparent 120px,rgba(255,45,106,.007) 120px,rgba(255,45,106,.007) 121px);
+}
+.bgfx::after{ display: none }
+
+
+/* ===== 毛玻璃 ===== */
+.top,.hero,.panel,.m,.card,.tog,.row,.log,.acts{
+  backdrop-filter:blur(14px) saturate(150%);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);
+}
+.top{background:rgba(18,10,16,.42)!important;border-radius:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.06)}
+.hero{background:rgba(18,10,16,.38)!important;border-radius:20px;padding:20px 18px;border:1px solid rgba(255,255,255,.07)}
+.panel{background:rgba(18,10,16,.36)!important;border-radius:18px;border:1px solid rgba(255,255,255,.07)}
+.m{background:rgba(255,255,255,.045)!important;border-radius:14px;border:1px solid rgba(255,255,255,.08)}
+.nav,.tabs,.tab{backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%)}
+
+.wrap{position:relative;z-index:1;max-width:420px;margin:0 auto;padding:18px 16px 0}
+
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mark{font-size:11px;font-weight:750;letter-spacing:3px;color:var(--a1)}
+.ver{font-size:12px;color:var(--muted);padding:4px 12px;border-radius:6px;border:1px solid var(--line);background:rgba(255,45,106,.08)}
+.hero{margin-bottom:16px}
+.eyebrow{font-size:11px;letter-spacing:3px;margin-bottom:6px;font-weight:750;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero h1{font-size:34px;font-weight:800;letter-spacing:-1.2px;line-height:1.05;
+  background:linear-gradient(110deg,#fff 10%,var(--a1) 45%,var(--a2) 90%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 20px rgba(255,45,106,.25))}
+.device{margin-top:6px;font-size:13px;color:var(--muted)}
+
+.banner{display:none;margin-bottom:12px;padding:12px;border-radius:12px;border:1px solid rgba(255,85,119,.35);background:rgba(255,45,106,.1);color:var(--bad);font-size:12.5px;line-height:1.55}
+.banner code{background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px;font-size:11px}
+
+.stbox{position:relative;padding:20px;border-radius:var(--radius);margin-bottom:12px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.stbox::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--a1),var(--a2));opacity:0;transition:opacity .3s}
+.stbox.on::before{opacity:1}
+.stbox.on{border-color:rgba(255,107,157,.4);box-shadow:0 8px 40px rgba(255,45,106,.15),inset 0 0 50px rgba(255,45,106,.04)}
+.stbox.warn{border-color:rgba(255,197,110,.3)}.stbox.off{border-color:rgba(255,85,119,.35)}
+.st-code{font-size:11px;color:var(--muted);letter-spacing:2px;margin-bottom:6px;font-weight:700;text-transform:uppercase}
+.st-name{font-size:28px;font-weight:800;letter-spacing:-.6px;margin-bottom:6px}
+.stbox.on .st-name{color:var(--ok);text-shadow:0 0 30px rgba(255,107,157,.5)}
+.stbox.warn .st-name{color:var(--warn)}.stbox.off .st-name{color:var(--bad)}
+.st-hint{font-size:12.5px;color:var(--muted);line-height:1.55;max-width:90%}
+.dot{position:absolute;right:18px;top:24px;width:12px;height:12px;border-radius:50%;background:#443}
+.dot.on{background:var(--ok);box-shadow:0 0 0 8px rgba(255,107,157,.15),0 0 28px rgba(255,45,106,.55);animation:soft 2.4s ease-in-out infinite}
+.dot.warn{background:var(--warn)}.dot.off{background:var(--bad)}
+@keyframes soft{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.m{padding:14px;border-radius:12px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
+.m .k{font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:650}
+.m .v{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+
+.panel{border-radius:var(--radius);background:var(--card);border:1px solid var(--line);margin-bottom:12px;overflow:hidden}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;font-size:11px;font-weight:750;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--line);text-transform:uppercase}
+.pt{font-weight:500;letter-spacing:0;text-transform:none}
+.row{display:flex;justify-content:space-between;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.04)}.row:last-child{border-bottom:0}
+.rk{color:rgba(255,245,248,.65);font-size:13.5px}
+.row .v{font-size:13px;font-weight:700;max-width:55%;text-align:right;font-variant-numeric:tabular-nums}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.04)}
+.tt{font-size:14.5px;font-weight:750}.td{margin-top:2px;font-size:12px;color:var(--muted)}
+.sw{width:50px;height:28px;border-radius:8px;background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex-shrink:0;transition:all .3s;border:1px solid var(--line)}
+.sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:5px;background:#888;transition:transform .35s cubic-bezier(.34,1.5,.64,1),background .25s;display:block}
+.sw.on{background:linear-gradient(90deg,var(--a1),var(--a2));border-color:transparent;box-shadow:0 0 24px rgba(255,45,106,.45)}.sw.on i{transform:translateX(24px);background:#fff}
+.note{padding:12px 16px;font-size:12px;color:var(--muted);line-height:1.5}
+.acts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin:16px 0 12px}
+.acts button{padding:14px 8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font-size:13.5px;font-weight:750;cursor:pointer;font-family:inherit}
+.acts button:active{transform:scale(.97)}
+.acts .pri{border:none;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 6px 32px rgba(255,45,106,.4);position:relative;overflow:hidden}
+.acts .pri::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.25) 50%,transparent 60%);animation:btnShine 3s ease-in-out infinite}
+@keyframes btnShine{0%,70%,100%{transform:translateX(-100%)}85%{transform:translateX(100%)}}
+.acts button:disabled{opacity:.35;pointer-events:none}
+.foot{text-align:center;font-size:11px;color:var(--muted);line-height:1.8;margin-bottom:8px}
+.log{font-family:ui-monospace,monospace;font-size:11px;line-height:1.8;color:var(--muted);max-height:140px;overflow-y:auto;padding:10px 16px;white-space:pre-wrap}
+.log .y{color:var(--ok)}.log .n{color:var(--bad)}
+
+/* service list */
+.svc-list{padding:4px 0}
+.svc-item{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.04)}
+.svc-item:last-child{border-bottom:0}
+.svc-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.svc-dot.ok{background:var(--ok);box-shadow:0 0 10px rgba(255,107,157,.5)}
+.svc-dot.bad{background:var(--bad);box-shadow:0 0 10px rgba(255,85,119,.4)}
+.svc-name{flex:1;font-size:13px;font-weight:650;word-break:break-all}
+.svc-st{font-size:12px;font-weight:700;color:var(--muted)}
+.svc-st.ok{color:var(--ok)}.svc-st.bad{color:var(--bad)}
+
+.boost-card{
+  margin-bottom:12px;padding:20px;border-radius:var(--radius);
+  background:linear-gradient(135deg,rgba(255,45,106,.18),rgba(255,143,92,.1));
+  border:1px solid rgba(255,107,157,.3);position:relative;overflow:hidden;
+}
+.boost-card h2{font-size:18px;font-weight:800;margin-bottom:6px}
+.boost-card p{font-size:12.5px;color:var(--muted);line-height:1.5;margin-bottom:14px}
+.boost-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+.about{padding:4px 2px 16px}
+.about h3{font-size:12px;font-weight:750;margin:20px 0 10px;letter-spacing:1px;
+  background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.about p{font-size:14px;color:rgba(255,245,248,.65);line-height:1.7;margin-bottom:8px}
+.about ul{list-style:none}
+.about li{padding:6px 0 6px 14px;position:relative;font-size:14px;color:rgba(255,245,248,.65)}
+.about li::before{content:'';position:absolute;left:0;top:13px;width:6px;height:6px;border-radius:2px;background:linear-gradient(135deg,var(--a1),var(--a2))}
+.about b{color:var(--fg)}
+.donate{margin-top:14px;padding:20px;text-align:center;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.donate img{width:160px;height:160px;background:#fff;padding:4px;border-radius:8px;margin-bottom:8px}
+.tip{font-size:12px;color:var(--muted)}
+.sig{margin-top:20px;text-align:center;font-size:12px;color:var(--muted);letter-spacing:3px;font-weight:700}
+
+/* floating bottom pill nav */
+.bottom-nav{
+  position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);z-index:100;
+  display:flex;align-items:center;gap:4px;
+  padding:6px;border-radius:999px;
+  background:rgba(20,10,18,.82);border:1px solid rgba(255,80,120,.22);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.04),0 0 40px rgba(255,45,106,.08);
+  max-width:calc(100vw - 24px);
+}
+.nav-item{
+  position:relative;z-index:1;
+  padding:10px 14px;border-radius:999px;border:none;background:transparent;
+  color:var(--muted);font-size:12.5px;font-weight:750;font-family:inherit;
+  cursor:pointer;transition:color .25s;white-space:nowrap;
+}
+.nav-item.on{color:#fff}
+.nav-pill{
+  position:absolute;top:6px;left:6px;height:calc(100% - 12px);
+  border-radius:999px;pointer-events:none;z-index:0;
+  background:linear-gradient(135deg,var(--a1),var(--a2));
+  box-shadow:0 4px 20px rgba(255,45,106,.4);
+  transition:transform .4s cubic-bezier(.34,1.3,.64,1),width .4s cubic-bezier(.34,1.3,.64,1);
+  will-change:transform,width;
+}
+
+@keyframes pageSpring{
+  0%{opacity:0;transform:translateY(24px)}
+  60%{opacity:1;transform:translateY(-5px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+.view-spring{animation:pageSpring .5s cubic-bezier(.34,1.4,.64,1) both}
+
+/* BOOST fullscreen */
+.boost-overlay{
+  position:fixed;inset:0;z-index:9999;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .2s;
+}
+.boost-overlay.show{opacity:1}
+.boost-overlay .flash{
+  position:absolute;inset:0;opacity:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,45,106,.55),rgba(255,143,92,.2) 40%,transparent 70%);
+}
+.boost-overlay .ring{
+  position:absolute;width:40px;height:40px;border-radius:50%;opacity:0;
+  border:2px solid rgba(255,255,255,.7);
+}
+.boost-overlay .label{display:none}
+@keyframes boostFlash{
+  0%{opacity:0;transform:scale(.8)}
+  30%{opacity:1}
+  100%{opacity:0;transform:scale(1.4)}
+}
+@keyframes boostRing{
+  0%{transform:scale(.3);opacity:1}
+  100%{transform:scale(12);opacity:0}
+}
+@keyframes boostLabel{
+  0%{opacity:0;transform:scale(.6) translateY(10px)}
+  35%{opacity:1;transform:scale(1.08) translateY(0)}
+  70%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.1) translateY(-8px)}
+}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(12px);
+  padding:12px 22px;border-radius:12px;
+  background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;font-weight:750;font-size:13px;
+  opacity:0;pointer-events:none;z-index:200;transition:all .3s;
+  box-shadow:0 8px 32px rgba(255,45,106,.4);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.toast.success{
+  background:rgba(12,10,14,.88);
+  border:1px solid rgba(255,107,157,.45);
+  color:#fff;
+  letter-spacing:2px;
+  font-weight:800;
+  text-transform:lowercase;
+  box-shadow:0 10px 40px rgba(255,45,106,.35),0 0 0 1px rgba(255,255,255,.06);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+
+
+@media (prefers-reduced-motion:reduce){
+  .nav-pill{transition:none!important}
+  .view-spring,.bgfx::after,.dot.on,.acts .pri::after{animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+<div class="wrap">
+  <div class="banner" id="banner">当前管理器没有提供执行接口，只能查看不能操作。</div>
+  <header class="top">
+    <div class="mark">BY:NVTECH</div>
+    <div class="ver" id="ver">V5.0</div>
+  </header>
+  <div class="hero">
+    <div class="eyebrow">Codename:Liberty</div>
+    <h1>温控压制</h1>
+    <p class="device" id="dev">读取中…</p>
+  </div>
+
+  <!-- MAIN -->
+  <div id="view-main">
+    <section class="stbox" id="stbox" data-base="stbox">
+      <div class="st-code" id="st-code">状态</div>
+      <div class="st-name" id="state">检测中</div>
+      <div class="st-hint" id="hint">正在读取模块状态…</div>
+      <div class="dot" id="dot" data-base="dot"></div>
+    </section>
+    <section class="metrics">
+      <div class="m"><div class="k">温控引擎</div><div class="v" id="m-svc" data-base="v">-</div></div>
+      <div class="m"><div class="k">温区</div><div class="v" id="m-zone" data-base="v">-</div></div>
+      <div class="m"><div class="k">冷却节点</div><div class="v" id="m-cool" data-base="v">-</div></div>
+      <div class="m"><div class="k">SoC 温度</div><div class="v" id="m-temp" data-base="v">-</div></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>实时监测</span><span class="pt" id="mon-time">-</span></div>
+      <div class="row"><span class="rk">温区偏离</span><span class="v" id="mon-bad" data-base="v">-</span></div>
+      <div class="row"><span class="rk">温控类冷却</span><span class="v" id="mon-cdev" data-base="v">-</span></div>
+      <div class="row"><span class="rk">调度类冷却</span><span class="v" id="mon-cdev2" data-base="v">-</span></div>
+      <div class="row"><span class="rk">GPU 上限</span><span class="v" id="mon-gpu" data-base="v">-</span></div>
+      <div class="row"><span class="rk">CPU 上限 0/4/7</span><span class="v" id="mon-cpu" data-base="v">-</span></div>
+      <div class="row"><span class="rk">框架温控</span><span class="v" id="mon-ts" data-base="v">-</span></div>
+      <div class="row"><span class="rk">守护</span><span class="v" id="mon-watch" data-base="v">-</span></div>
+      <div class="note">「温控类冷却」应为 0。调度类冷却是 Scene 等占用，模块不干预。</div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>心跳日志</span><span class="pt" id="hb-time">-</span></div>
+      <div class="log" id="hb">等待数据…</div>
+    </section>
+    <div class="acts">
+      <button class="pri" id="btn-on">重新应用</button>
+      <button class="sec" id="btn-off">停止</button>
+      <button class="sec" id="btn-refresh">刷新</button>
+    </div>
+    <footer class="foot">温控压制 · Liberty · NVTECH</footer>
+  </div>
+
+  <!-- FUNC -->
+  <div id="view-func" hidden>
+    <section class="panel">
+      <div class="ph"><span>性能开关</span></div>
+      <div class="tog">
+        <div><div class="tt">GPU 锁定</div><div class="td v" id="g-state" data-base="v">-</div></div>
+        <div class="sw" id="g-track" data-base="sw"><i></i></div>
+      </div>
+      <div class="row"><span class="rk">GPU 上限</span><span class="v" id="g-max" data-base="v">-</span></div>
+      <div class="tog">
+        <div><div class="tt">CPU 解锁</div><div class="td v" id="p-state" data-base="v">-</div></div>
+        <div class="sw" id="p-track" data-base="sw"><i></i></div>
+      </div>
+      <div class="row"><span class="rk">当前上限</span><span class="v" id="p-cpu" data-base="v">-</span></div>
+      <div class="tog">
+        <div><div class="tt">电池温控伪装</div><div class="td v" id="b-state" data-base="v">-</div></div>
+        <div class="sw" id="b-track" data-base="sw"><i></i></div>
+      </div>
+      <div class="tog">
+        <div><div class="tt">加强压制</div><div class="td v" id="pf-state" data-base="v">-</div></div>
+        <div class="sw" id="pf-track" data-base="sw"><i></i></div>
+      </div>
+      <div class="note">Warning：CPU/GPU解锁不是超频，只是把上限提高到soc的理论最高，加强压制为实验性功能。</div>
+    </section>
+  </div>
+
+  <!-- PERF (PerfOff) -->
+  <div id="view-perf" hidden>
+    <div class="boost-card">
+      <h2>移除官方调度（实验性功能）</h2>
+      <p>停掉 vivo 性能服务并解开 limitcpu / QoS。</p>
+      <div class="boost-row">
+        <div>
+          <div class="tt" style="font-weight:800;font-size:15px">解除限制</div>
+          <div class="td v" id="perf-master-state" data-base="v">检测中…</div>
+        </div>
+        <div class="sw" id="perf-master" data-base="sw"><i></i></div>
+      </div>
+    </div>
+    <section class="metrics">
+      <div class="m"><div class="k">状态</div><div class="v" id="perf-mod" data-base="v">-</div></div>
+      <div class="m"><div class="k">守护</div><div class="v" id="perf-watch" data-base="v">-</div></div>
+      <div class="m"><div class="k">服务压制</div><div class="v" id="perf-svc-ok" data-base="v">-</div></div>
+      <div class="m"><div class="k">属性达标</div><div class="v" id="perf-prop-ok" data-base="v">-</div></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>服务监测</span><span class="pt" id="perf-time">-</span></div>
+      <div class="svc-list" id="perf-svc-list">
+        <div class="svc-item"><div class="svc-dot"></div><div class="svc-name">读取中…</div><div class="svc-st">-</div></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>属性监测</span></div>
+      <div class="svc-list" id="perf-prop-list"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>守护状态</span></div>
+      <div class="row"><span class="rk">进程</span><span class="v" id="perf-daemon" data-base="v">-</span></div>
+      <div class="row"><span class="rk">复查间隔</span><span class="v" id="perf-int" data-base="v">-</span></div>
+      <div class="note">开启后停 vendor.perfservice 等性能服务，并写入 limitcpu=0 / qos.support=false；守护定时复查。</div>
+    </section>
+  </div>
+
+  <!-- ABOUT -->
+  <div id="view-about" hidden>
+    <div class="about">
+      <h3>这模块干什么的？</h3>
+      <p>手机一发热就自动降频，这是厂商的保护策略，本身没错。问题是温控越来越收紧，游戏体验越来越差。</p>
+      <p>模块移除了所有软件层面的温控，频率跟着负载走，不再跟着温度走。但仍受硬件层面的温控限制</p>
+      <h3>用起来什么体验？</h3>
+      <ul>
+        <li><b>帧率稳了</b>，120 能撑更久，不会打一半掉到 90</li>
+        <li><b>机器更烫</b>，性能放开了就得发热</li>
+        <li><b>更费电</b></li>
+      </ul>
+      <h3>性能页说明</h3>
+      <p>「性能」页控制本模块的<strong>性能限制解除</strong>：停 vivo 性能服务、改 limitcpu / QoS，与温控压制互补，仅建议在第三方调度环境下使用！</p>
+      <h3>我的建议</h3>
+      <ul>
+        <li>别边充边玩，电池最怕这个组合</li>
+        <li>不想要了点「停止」，或者直接卸载，重启也会恢复原样</li>
+        <li>高温有风险，出问题我不负责。</li>
+      </ul>
+      <h3>模块信息</h3>
+      <p>BY：NVTECH · Codename Liberty</p>
+      <p>版本 <span id="about-ver">-</span></p>
+      <h3>喜欢这个模块的话，赏点小钱</h3>
+      <div class="donate">
+        <img id="donate-img" src="donate.png" alt="赞赏码"
+             onerror="this.style.display='none';document.getElementById('donate-tip').textContent='赞赏码还没放进来（webroot/donate.png）';">
+        <div class="tip" id="donate-tip">或者给我的文章点点赞点点关注，将是我更新最大的动力来源ovo</div>
+      </div>
+      <div class="sig">LIBERTY // NVTECH</div>
+    </div>
+  </div>
+</div>
+
+<!-- bottom nav -->
+<nav class="bottom-nav" id="bottom-nav">
+  <div class="nav-pill" id="nav-pill"></div>
+  <button type="button" class="nav-item on" data-view="main" id="nav-main">概览</button>
+  <button type="button" class="nav-item" data-view="func" id="nav-func">功能</button>
+  <button type="button" class="nav-item" data-view="perf" id="nav-perf">性能</button>
+  <button type="button" class="nav-item" data-view="about" id="nav-about">关于</button>
+</nav>
+
+<div class="boost-overlay" id="boost-overlay">
+  <div class="flash"></div>
+  <div class="ring"></div>
+  <div class="label"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var MOD='/data/adb/modules/vivo_thermal_bypass/vtk.sh';
+  var busy=false,hbLines=[],timer=null,curView='main';
+  var MOCK=false,mockIdx=0,perfOn=true;
+
+  var thermalMocks=[
+    {ver:'5.0',model:'iQOO Neo8',kver:'5.10.246-android13',supported:true,active:true,watch:true,guard:true,te:'stopped',bad:0,ok:89,zones:89,cool:58,cpuss:63,cdev_up:0,cdev_sched:1,pwr:0,pwrf:1,c0:100,c4:100,c7:86,ts:0,gpu:850000000,gpuhw:850000000,gpulock:1,perfstop:0,respawn:2,lsa:8,hba:3,revived:false,cpulock:0,battspoof:1,plat:'qc',hb:'18:17:50 yes',
+     perflimit:1,perf_watch:1,perf_int:30,
+     perf_svcs:[{n:'vendor.perfservice',s:'stopped'},{n:'vendor.vivoperfservice',s:'stopped'},{n:'vivo-vperf-hal-1-0',s:'stopped'},{n:'poweropt-service',s:'stopped'}],
+     perf_props:[{k:'persist.vivo.limitcpu',c:'0',t:'0'},{k:'persist.vivo.qos.support',c:'false',t:'false'}]},
+    {ver:'5.0',model:'iQOO Neo8',kver:'5.10.246-android13',supported:true,active:false,watch:true,guard:true,te:'thermal-engine',bad:3,ok:86,zones:89,cool:58,cpuss:78,cdev_up:2,cdev_sched:1,pwr:2,pwrf:0,c0:80,c4:70,c7:55,ts:1,gpu:550000000,gpuhw:850000000,gpulock:1,perfstop:1,respawn:1,lsa:40,hba:5,revived:false,cpulock:1,battspoof:0,plat:'qc',hb:'18:18:00 no',
+     perflimit:0,perf_watch:0,perf_int:30,
+     perf_svcs:[{n:'vendor.perfservice',s:'running'},{n:'vendor.vivoperfservice',s:'running'},{n:'vivo-vperf-hal-1-0',s:'running'},{n:'poweropt-service',s:'stopped'}],
+     perf_props:[{k:'persist.vivo.limitcpu',c:'1',t:'0'},{k:'persist.vivo.qos.support',c:'true',t:'false'}]}
+  ];
+
+  function api(){var w=window;if(w.ksu&&w.ksu.exec)return w.ksu;if(w.KernelSU&&w.KernelSU.exec)return w.KernelSU;if(w.kernelSu&&w.kernelSu.exec)return w.kernelSu;return null;}
+  async function sh(cmd){
+    var a=api();if(!a)throw new Error('NO_BRIDGE');
+    var r=await new Promise(function(res,rej){
+      var done=false;
+      var t=setTimeout(function(){ if(!done){done=true;rej(new Error('exec 超时(20s)'));} },20000);
+      try{
+        var p=a.exec(cmd);
+        if(p&&typeof p.then==='function'){
+          p.then(function(v){ if(!done){done=true;clearTimeout(t);res(v);} },
+                 function(e){ if(!done){done=true;clearTimeout(t);rej(e);} });
+        }else{ if(!done){done=true;clearTimeout(t);res(p);} }
+      }catch(e){ if(!done){done=true;clearTimeout(t);rej(e);} }
+    });
+    if(typeof r==='string')return r;
+    if(r&&typeof r.stdout==='string')return r.stdout;
+    if(r&&typeof r.result==='string')return r.result;
+    return '';
+  }
+  function $(id){return document.getElementById(id);}
+  function toast(msg){var t=$('toast');if(!t)return;t.textContent=msg;t.classList.toggle('success',String(msg).toLowerCase()==='success');t.classList.add('show');clearTimeout(t._tid);t._tid=setTimeout(function(){t.classList.remove('show');},1800);}
+  function setState(kind,text,hint){
+    var box=$('stbox');if(box)box.className=(box.getAttribute('data-base')||'stbox')+(kind?' '+kind:'');
+    if($('state'))$('state').textContent=text;if($('hint'))$('hint').textContent=hint||'';
+    if($('st-code'))$('st-code').textContent=kind==='on'?'当前状态':kind==='warn'?'部分生效':kind==='off'?'当前状态':'状态';
+    var dot=$('dot');if(dot)dot.className=(dot.getAttribute('data-base')||'dot')+(kind?' '+kind:'');
+  }
+  function setVal(id,text,cls){var e=$(id);if(!e)return;e.textContent=text;e.className=(e.getAttribute('data-base')||'v')+(cls?' '+cls:'');}
+  function setSw(id,on){var e=$(id);if(e)e.className=(e.getAttribute('data-base')||'sw')+(on?' on':'');}
+
+  function playBoost(){
+    var ov=$('boost-overlay');if(!ov)return;
+    ov.classList.remove('show');void ov.offsetWidth;ov.classList.add('show');
+    // restart child animations
+    var flash=ov.querySelector('.flash'),ring=ov.querySelector('.ring'),label=ov.querySelector('.label');
+    if(flash){flash.style.animation='none';void flash.offsetWidth;flash.style.animation='boostFlash .9s ease-out forwards';}
+    if(ring){ring.style.animation='none';void ring.offsetWidth;ring.style.animation='boostRing .85s cubic-bezier(.16,1,.3,1) forwards';}
+    if(label){label.style.animation='none';void label.offsetWidth;label.style.animation='boostLabel 1s ease-out forwards';}
+    setTimeout(function(){ov.classList.remove('show');},950);
+  }
+
+  function renderThermal(j){
+    if($('ver'))$('ver').textContent='V'+(j.ver||'?');
+    if($('about-ver'))$('about-ver').textContent='v'+(j.ver||'?');
+    if($('dev'))$('dev').textContent=(j.model||'未知机型')+' · '+(j.kver||'').split('-')[0];
+    var active=!!j.active,watch=!!j.watch,bad=Number(j.bad||0);
+    if(!j.supported)setState('off','不适用','没有可用的温控节点');
+    else if(active)setState('on','已生效',j.revived?('温控已移除；守护已压制 '+j.respawn+' 次'):'温控已移除，频率交给调度器');
+    else if(watch){var why=[];if(j.te!=='stopped')why.push('服务 '+j.te+' 未停止');if(bad>0)why.push(bad+' 个温区未置 user_space');setState('warn','部分生效',why.length?why.join('，'):'守护在跑，但状态未到位');}
+    else setState('','守护未运行','点下方「重新应用」');
+    if(j.te==='stopped')setVal('m-svc','已停止','ok');else if(j.revived)setVal('m-svc','已压制','warn');else setVal('m-svc',j.te||'运行中','bad');
+    setVal('m-zone',(j.ok||0)+'/'+(j.zones||0),bad===0?'ok':'warn');
+    setVal('m-cool',String(j.cool||0),'');
+    setVal('m-temp',(j.cpuss>0)?j.cpuss+'℃':'-','');
+    setVal('mon-bad',bad+' 个',bad===0?'ok':'warn');
+    setVal('mon-cdev',Number(j.cdev_up||0)+' 个',Number(j.cdev_up||0)===0?'ok':'warn');
+    setVal('mon-cdev2',Number(j.cdev_sched||0)+' 个 · 不干预','');
+    setVal('mon-cpu',(j.c0||'?')+'% / '+(j.c4||'?')+'% / '+(j.c7||'?')+'%','');
+    setVal('mon-watch',(watch?'守护在跑':'守护没跑')+(j.guard?' · 看门狗在':'')+' · 心跳 '+(j.hba==null?'-':j.hba)+'s',watch?'':'bad');
+    var ts=(j.ts==null||j.ts==='')?'-':j.ts;
+    setVal('mon-ts',ts==='-'?'-':(ts+' · '+(Number(ts)===0?'无降频':'已覆盖为 0')),(Number(ts)>0)?'warn':'ok');
+    var gcur=String(j.gpu||'?'),ghw=String(j.gpuhw||'?');
+    var gtxt=(ghw==='?'||gcur==='?')?'不可读':(Number(gcur)>=Number(ghw)?'满血':'被限 '+Math.round(Number(gcur)/1e6)+'/'+Math.round(Number(ghw)/1e6)+'MHz');
+    setVal('mon-gpu',gtxt,(gcur!=='?'&&ghw!=='?'&&Number(gcur)<Number(ghw))?'warn':'ok');
+    if($('mon-time'))$('mon-time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    setSw('p-track',Number(j.cpulock||0)===1);
+    setVal('p-state',Number(j.cpulock||0)===1?'已开启 · 强制顶满':'关闭 · 交给调度器',Number(j.cpulock||0)===1?'warn':'');
+    setVal('p-cpu',(j.c0||'?')+'% / '+(j.c4||'?')+'% / '+(j.c7||'?')+'%','');
+    setSw('g-track',Number(j.gpulock||0)===1);
+    setVal('g-state',Number(j.gpulock||0)===1?'已开启 · 顶回上限':'关闭 · 交给驱动',Number(j.gpulock||0)===1?'warn':'');
+    if($('g-max')){
+      var gm=Number(j.gpu||0),gh=Number(j.gpuhw||0),gt='不可读';
+      if(gm>0&&gh>0){var u=(gh<1e7)?1000:1e6;var ff=function(v){var x=v/u;return (x>=1000)?((x/1000).toFixed(2)+' GHz'):(Math.round(x)+' MHz');};gt=(gm>=gh)?('满血 '+ff(gh)):(ff(gm)+' / '+ff(gh));}
+      else if(String(j.plat||'')==='mtk')gt='由 Mali 驱动管理';
+      setVal('g-max',gt,'');
+    }
+    setSw('pf-track',Number(j.perfstop||0)===1);
+    setVal('pf-state',Number(j.perfstop||0)===1?'已开启 · 额外停三个服务':'关闭 · 只停温控服务',Number(j.perfstop||0)===1?'warn':'');
+    setSw('b-track',Number(j.battspoof||0)===1);
+    setVal('b-state',Number(j.battspoof||0)===1?'已开启 · 伪造 30℃':'关闭 · 真实读数',Number(j.battspoof||0)===1?'warn':'');
+    if(j.hb){if(!hbLines.length||hbLines[hbLines.length-1]!==j.hb){hbLines.push(j.hb);if(hbLines.length>12)hbLines.shift();renderHb();}if($('hb-time'))$('hb-time').textContent=j.hb.split(' ')[0]||'-';}
+  }
+  function renderHb(){if(!$('hb'))return;$('hb').innerHTML=hbLines.map(function(l){return '<span class="'+(l.indexOf(' yes')>0?'y':'n')+'">'+l+'</span>';}).join('\n');}
+
+  function renderPerf(p){
+    p=p||{};
+    var on=Number(p.perflimit!=null?p.perflimit:(p.psvc==='on'?1:0))===1;
+    var watch=Number(p.perf_watch||p.watch||0)===1||p.watch===true;
+    var svcs=p.perf_svcs||p.services||[];
+    var props=p.perf_props||p.props||[];
+    // normalize
+    svcs=svcs.map(function(s){return {name:s.n||s.name,state:s.s||s.state};});
+    props=props.map(function(x){return {key:x.k||x.key,cur:x.c||x.cur,target:x.t||x.target};});
+
+    setVal('perf-mod',on?'已解除':'未开启',on?'ok':'');
+    setSw('perf-master',on);
+    setVal('perf-master-state',on?'已开启 · 限制已解除':'已关闭 · 系统默认',on?'ok':'');
+    setVal('perf-watch',watch?'运行中':'未运行',watch?'ok':'bad');
+    var svcOk=0;
+    svcs.forEach(function(s){if(s.state==='stopped'||!s.state||s.state==='不存在')svcOk++;});
+    setVal('perf-svc-ok',(svcs.length?svcOk+'/'+svcs.length:'-'),svcs.length&&svcOk===svcs.length?'ok':(svcs.length?'warn':''));
+    var propOk=0;
+    props.forEach(function(x){if(String(x.cur)===String(x.target))propOk++;});
+    setVal('perf-prop-ok',(props.length?propOk+'/'+props.length:'-'),props.length&&propOk===props.length?'ok':(props.length?'warn':''));
+    if($('perf-svc-list')){
+      $('perf-svc-list').innerHTML=svcs.length?svcs.map(function(s){
+        var ok=s.state==='stopped'||!s.state||s.state==='不存在';
+        return '<div class="svc-item"><div class="svc-dot '+(on?(ok?'ok':'bad'):'')+'"></div><div class="svc-name">'+s.name+'</div><div class="svc-st '+(on?(ok?'ok':'bad'):'')+'">'+(s.state||'不存在')+'</div></div>';
+      }).join('') : '<div class="svc-item"><div class="svc-dot"></div><div class="svc-name">暂无数据</div><div class="svc-st">-</div></div>';
+    }
+    if($('perf-prop-list')){
+      $('perf-prop-list').innerHTML=props.length?props.map(function(x){
+        var hit=String(x.cur)===String(x.target);
+        var txt,cls;
+        if(on){ txt=x.cur+' → '+x.target; cls=hit?'ok':'bad'; }
+        else  { txt=String(x.cur); cls=''; }
+        return '<div class="svc-item"><div class="svc-dot '+(on?(hit?'ok':'bad'):'')+'"></div><div class="svc-name">'+x.key+'</div><div class="svc-st '+cls+'">'+txt+'</div></div>';
+      }).join('') : '';
+    }
+    setVal('perf-daemon',watch?'运行中':'未运行',watch?'ok':'bad');
+    setVal('perf-int',(p.perf_int||p.interval||30)+'s','');
+    if($('perf-time'))$('perf-time').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  }
+function parsePerfStatus(text){
+    var p={installed:true,active:false,watch:false,interval:30,services:[],props:[]};
+    var lines=(text||'').split('\n');
+    var mode='';
+    lines.forEach(function(line){
+      if(line.indexOf('服务状态')>=0){mode='svc';return;}
+      if(line.indexOf('属性状态')>=0){mode='prop';return;}
+      if(line.indexOf('守护')>=0){mode='watch';return;}
+      if(mode==='svc'){
+        var m=line.match(/[✓✗]\s+(\S+)\s+(\S+)/);
+        if(m)p.services.push({name:m[1],state:m[2]});
+      }else if(mode==='prop'){
+        var m2=line.match(/[✓✗]\s+(\S+)\s+(\S+)/);
+        if(m2)p.props.push({key:m2[1],cur:m2[2],target:m2[1].indexOf('limitcpu')>=0?'0':'false'});
+      }else if(mode==='watch'){
+        if(line.indexOf('运行中')>=0)p.watch=true;
+        var im=line.match(/间隔=(\d+)/);if(im)p.interval=Number(im[1]);
+      }
+    });
+    var allStop=p.services.length&&p.services.every(function(s){return s.state==='stopped'||s.state==='不存在';});
+    p.active=allStop&&p.watch;
+    return p;
+  }
+
+  var lastJson=null;
+  async function refreshThermal(){
+    if(MOCK&&!api()){
+      var j=JSON.parse(JSON.stringify(thermalMocks[mockIdx%thermalMocks.length]));
+      j.perflimit=perfOn?1:0;j.perf_watch=perfOn?1:0;
+      if(!perfOn){
+        j.perf_svcs=(j.perf_svcs||[]).map(function(s){return {n:s.n,s:s.n.indexOf('poweropt')>=0?'stopped':'running'};});
+        j.perf_props=[{k:'persist.vivo.limitcpu',c:'1',t:'0'},{k:'persist.vivo.qos.support',c:'true',t:'false'}];
+      }
+      lastJson=j;renderThermal(j);renderPerf(j);return;
+    }
+    try{
+      var out=await sh('sh '+MOD+' json');
+      var line=(out||'').trim().split('\n').pop();
+      if(!line)throw new Error('空输出');
+      lastJson=JSON.parse(line);
+      renderThermal(lastJson);
+      renderPerf(lastJson);
+    }catch(e){
+      if(MOCK){var j2=thermalMocks[0];lastJson=j2;renderThermal(j2);renderPerf(j2);return;}
+      if(e&&e.message==='NO_BRIDGE'){if($('banner'))$('banner').style.display='block';setState('off','无接口','管理器不支持执行命令');}
+      else setState('off','读取失败',(e&&e.message)||'');
+    }
+  }
+  async function refreshPerf(){
+    if(lastJson)renderPerf(lastJson);
+    else await refreshThermal();
+  }
+  async function refresh(){
+    await refreshThermal();
+    if(MOCK&&$('banner'))$('banner').style.display='none';
+  }
+
+  function setBtns(d){['btn-on','btn-off','btn-refresh'].forEach(function(id){var e=$(id);if(e)e.disabled=d;});}
+  async function act(cmd,label,opts){
+    opts=opts||{};
+    if(busy)return;busy=true;setBtns(true);
+    if(MOCK&&!api()){
+      if(opts.boost)playBoost();
+      if(opts.perfToggle!=null)perfOn=opts.perfToggle;
+      toast(label+(MOCK?'（预览）':''));
+      busy=false;setBtns(false);refresh();return;
+    }
+    try{
+      await sh(cmd);
+      if(opts.boost)playBoost();
+      toast(label);
+    }catch(e){toast('执行失败：'+String(e&&e.message||e).slice(0,60));}
+    finally{ busy=false;setBtns(false); }
+    if(!opts.silent)refresh();
+  }
+
+  function moveNavPill(name){
+    var nav=$('bottom-nav'),pill=$('nav-pill'),btn=$('nav-'+name);
+    if(!nav||!pill||!btn)return;
+    var nr=nav.getBoundingClientRect(),br=btn.getBoundingClientRect();
+    pill.style.width=br.width+'px';
+    pill.style.transform='translateX('+(br.left-nr.left-6)+'px)';
+  }
+  function showView(name){
+    curView=name;
+    ['main','func','perf','about'].forEach(function(k){
+      var v=$('view-'+k),n=$('nav-'+k);
+      if(v){
+        var show=k===name;
+        v.hidden=!show;
+        if(show){v.classList.remove('view-spring');void v.offsetWidth;v.classList.add('view-spring');}
+      }
+      if(n)n.className='nav-item'+(k===name?' on':'');
+    });
+    moveNavPill(name);
+    if(name==='perf')refreshPerf();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  // bind nav
+  ['main','func','perf','about'].forEach(function(k){
+    var el=$('nav-'+k);
+    if(el)el.addEventListener('click',function(){showView(k);});
+  });
+  requestAnimationFrame(function(){moveNavPill('main');});
+  window.addEventListener('resize',function(){moveNavPill(curView);});
+
+  if($('btn-on'))$('btn-on').onclick=function(){act('sh '+MOD+' on','已重新应用');};
+  if($('btn-off'))$('btn-off').onclick=function(){act('sh '+MOD+' off','已停止并恢复');};
+  if($('btn-refresh'))$('btn-refresh').onclick=refresh;
+  if($('g-track'))$('g-track').onclick=function(){var on=this.classList.contains('on');act('sh '+MOD+' setgpu '+(on?'off':'on'),on?'GPU 锁定已关闭':'GPU 锁定已开启');};
+  if($('p-track'))$('p-track').onclick=function(){var on=this.classList.contains('on');act('sh '+MOD+' setcpu '+(on?'off':'on'),on?'CPU 解锁已关闭':'CPU 解锁已开启');};
+  if($('pf-track'))$('pf-track').onclick=function(){var on=this.classList.contains('on');act('sh '+MOD+' setperf '+(on?'off':'on'),on?'加强压制已关闭':'加强压制已开启');};
+  if($('b-track'))$('b-track').onclick=function(){var on=this.classList.contains('on');act('sh '+MOD+' setbatt '+(on?'off':'on'),on?'电池伪装已关闭':'电池伪装已开启');};
+  if($('perf-master'))$('perf-master').onclick=function(){
+    var el=this, on=el.classList.contains('on');
+    // 乐观更新：立刻翻转，不等命令返回
+    el.classList.toggle('on', !on);
+    setVal('perf-master-state', !on?'已开启 · 限制已解除':'已关闭 · 系统默认', !on?'ok':'');
+    if(!on)playBoost();          // 立刻播放，不等命令
+    act('sh '+MOD+' perf '+(on?'off':'on'), on?'已恢复性能限制':'已解除性能限制',
+        {boost:false, silent:false});
+  };
+
+
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){clearInterval(timer);timer=null;}
+    else if(!timer){refresh();timer=setInterval(refresh,10000);}
+  });
+  refresh();timer=setInterval(refresh,10000);
+})();
+</script>
+</body>
+</html>
