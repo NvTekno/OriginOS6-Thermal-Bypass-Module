@@ -1,0 +1,6 @@
+id=vivo_thermal_bypass
+name=OriginOS6温控压制
+version=V6.0 Liberty（Preview）
+versionCode=600
+author=NVTECH
+description=V6.0：点击执行（箭头按钮）切换温度墙模式（按点击次数切换档位，1-3档，3档为还原）、增加移除系统调度功能、新UI
