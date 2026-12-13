@@ -1,5 +1,5 @@
 # OriginOS6 温控压制
-
+#Copyright (C) 2026 NVTECH
 **作者：** NVTECH  
 **当前版本：** V6.0 Liberty（Preview）  
 **适用：** OriginOS 6 / iQOO 等 vivo 系机型（高通 / 联发科自适应）  
@@ -8,7 +8,7 @@
 > 把系统软件温控干掉，把频率交还给用户支配。  
 > 机器会更烫、更费电——这是不可避免的代价。
 > 随缘更新，有问题请提交。
-Copyright (C) 2026 NVTECH
+
 ---
 
 ## 这是什么
