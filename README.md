@@ -202,3 +202,4 @@ su -c "sh $MOD diag"
 使用本模块即表示你理解并接受温控与性能相关修改可能带来的一切后果。  
 作者 NVTECH 不对任何直接或间接损失负责。
 
+Copyright (C) 2026 NVTECH
