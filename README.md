@@ -1,5 +1,5 @@
 # OriginOS6 温控压制
-#Copyright (C) 2026 NVTECH
+  Copyright (C) 2026 NVTECH
 **作者：** NVTECH  
 **当前版本：** V6.0 Liberty（Preview）  
 **适用：** OriginOS 6 / iQOO 等 vivo 系机型（高通 / 联发科自适应）  
